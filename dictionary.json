@@ -1,0 +1,36 @@
+
+{
+    "General": {
+        "amazon": 950,
+        "amazing": 700,
+        "apple": 900,
+        "google": 800,
+        "computer": 750
+    },
+    "Technology": {
+        "python": 900,
+        "programming": 600,
+        "developer": 700,
+        "database": 500,
+        "machine": 700,
+        "learning": 800,
+        "artificial": 650,
+        "intelligence": 750,
+        "technology": 850,
+        "microsoft": 700
+    },
+    "E-commerce": {
+        "amazon": 950,
+        "flipkart": 800,
+        "shopping": 700,
+        "product": 650,
+        "delivery": 600
+    },
+    "Social Media": {
+        "facebook": 650,
+        "instagram": 750,
+        "youtube": 850,
+        "twitter": 600,
+        "whatsapp": 800
+    }
+}
