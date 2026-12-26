@@ -1,4 +1,5 @@
 import html
+import importlib.util
 import json
 from pathlib import Path
 
@@ -7,6 +8,8 @@ import streamlit as st
 
 from algorithm import levenshtein_naive, levenshtein_optimized
 from benchmark import measure_performance
+from english_dictionary import load_english_dictionary
+from garden_art import garden_art
 from search_engine import get_suggestions
 
 st.set_page_config(page_title="SearchIQ", page_icon="🔎", layout="wide")
@@ -14,162 +17,180 @@ st.set_page_config(page_title="SearchIQ", page_icon="🔎", layout="wide")
 with (Path(__file__).parent / "dictionary.json").open(encoding="utf-8") as file:
     dictionaries = json.load(file)
 
+english_category = "English (Wordfreq)"
+has_wordfreq = importlib.util.find_spec("wordfreq") is not None
+categories = ([english_category] if has_wordfreq else []) + list(dictionaries)
+default_category = categories[0]
+
+
+art = garden_art()
 st.markdown(
     """
     <style>
-    .block-container { max-width: 1040px; padding-top: 2rem; padding-bottom: 2rem; }
-    header[data-testid="stHeader"] { display: none; }
-    [data-testid="stToolbar"] { visibility: hidden; }
-    [data-testid="stVerticalBlockBorderWrapper"] > div {
-        border-radius: 18px;
+    :root { --ink:#e5edda; --muted:#a0b29d; --mint:#b7dc9c; --line:#2b3c2c; }
+    [data-testid="stAppViewContainer"] { background:radial-gradient(ellipse at 75% 0%,#19291b 0%,#0d1710 48%,#0b130d 100%); color:var(--ink); }
+    [data-testid="stHeader"] { background:#0b1212; height:0; visibility:hidden; }
+    .block-container { max-width:1000px; padding:1.35rem 2rem 3rem; }
+    .si-header { display:flex; align-items:center; justify-content:space-between;
+      border-bottom:1px solid var(--line); padding:0 0 15px; margin-bottom:4px; }
+    .si-brand { display:flex; gap:11px; align-items:center; }
+    .si-logo { font:700 23px ui-monospace,Consolas,monospace; color:var(--mint);
+      letter-spacing:-.12em; border:1px solid #355144; border-radius:10px;
+      padding:5px 10px 7px; background:#12241c; }
+    .si-name { font-size:17px; font-weight:700; letter-spacing:-.035em; color:var(--ink); }
+    .si-status, .si-mono { font:600 10px ui-monospace,Consolas,monospace;
+      letter-spacing:.13em; text-transform:uppercase; color:var(--muted); }
+    .si-status { display:flex; gap:7px; align-items:center; }
+    .si-dot { width:8px; height:8px; background:var(--mint); border-radius:50%;
+      box-shadow:0 0 12px #65e4ac88; }
+    [data-testid="stTabs"] [role="tab"] { color:#a4b4ad; font-size:14px;
+      font-weight:600; padding:8px 14px; }
+    [data-testid="stTabs"] [role="tab"][aria-selected="true"] { color:var(--mint); }
+    [data-testid="stTabs"] [data-baseweb="tab-highlight"] { background:var(--mint); }
+    [data-testid="stTabs"] [data-baseweb="tab-border"] { background:var(--line); }
+    .si-hero { position:relative; overflow:hidden; margin:3px 0 10px;
+      padding:20px 26px 26px; min-height:275px; display:flex; flex-direction:column;
+      justify-content:space-between; border:1px solid #354b32; border-radius:18px;
+      background-color:#101d16; background-position:center,right center;
+      background-size:cover,68% 100%; background-repeat:no-repeat; }
+    .si-hero-top { display:flex; justify-content:space-between; gap:8px; }
+    .si-hero-top { position:relative; z-index:1; }
+    .si-hero-center { text-align:left; padding:22px 0 4px; max-width:49%; position:relative; z-index:1; }
+    .si-hero h1 { font-family:Georgia,'Times New Roman',serif; color:#f2f3ed;
+      font-weight:400; font-size:clamp(38px,5.6vw,62px); line-height:1.02;
+      letter-spacing:-.055em; margin:9px 0 12px; }
+    .si-hero h1 i { color:var(--mint); font-style:normal; }
+    .si-hero p { margin:0; color:#c1d0c7; font-size:15px; line-height:1.5; }
+    .si-section { margin:6px 0 0; }
+    .si-section h2 { font:400 28px Georgia,'Times New Roman',serif; color:var(--ink);
+      letter-spacing:-.035em; margin:0 0 3px; }
+    .si-section p { margin:0; color:var(--muted); font-size:14px; }
+    [data-testid="stForm"] { border:0; padding:0; }
+    [data-testid="stTextInput"] input, [data-baseweb="select"] > div {
+      background:#14201c !important; color:var(--ink) !important;
+      border-color:#35463d !important; border-radius:10px !important; }
+    [data-testid="stTextInput"] input { min-height:46px; }
+    [data-testid="stFormSubmitButton"] button { min-height:46px; }
+    [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {
+      background:var(--mint) !important; border:1px solid var(--mint) !important;
+      color:#092217 !important; font-weight:700; border-radius:10px; }
+    [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"] {
+      background:#14201c; border:1px solid #35463d; color:var(--ink); border-radius:10px; }
+    .st-key-examples button { min-height:30px; padding:3px 10px; border-radius:999px;
+      font-size:12px; }
+    .si-result { border:1px solid #355846; border-left:3px solid var(--mint);
+      background:linear-gradient(110deg,#152a20,#111d19); border-radius:14px;
+      padding:18px 20px; overflow-wrap:anywhere; }
+    .si-result .si-mono { color:var(--mint); }
+    .si-result-word { font:400 clamp(30px,5vw,46px) Georgia,'Times New Roman',serif;
+      color:#f1f5ee; letter-spacing:-.04em; line-height:1.2; margin:4px 0; }
+    .si-meta { color:#aebfb5; font-size:13px; }
+    .si-footer { border-top:1px solid var(--line); padding-top:14px; margin-top:12px;
+      color:var(--muted); font:11px ui-monospace,Consolas,monospace; }
+    [data-testid="stMetric"] { background:#14201c; padding:14px; border:1px solid var(--line);
+      border-radius:12px; }
+    @media(max-width:650px) {
+      .block-container { padding:1rem 1rem 2rem; }
+      .si-hero { padding:15px 15px 20px; min-height:240px; background-size:cover,100% 100%; }
+      .si-hero::before { content:""; position:absolute; inset:0; pointer-events:none;
+        background:linear-gradient(90deg,#101d16 0%,rgba(16,29,22,.94) 30%,transparent 85%); }
+      .si-hero-center { padding:16px 0 2px; max-width:76%; }
+      .si-hero-top .si-mono, .si-status { font-size:9px; letter-spacing:.06em; }
     }
-    .iq-hero {
-        position: relative; overflow: hidden; display: flex; align-items: center;
-        justify-content: space-between; min-height: 196px; box-sizing: border-box;
-        border-radius: 24px; padding: 28px 34px; color: #fff;
-        background: linear-gradient(115deg, #171a39 0%, #342765 53%, #6544ad 100%);
-        box-shadow: 0 12px 30px rgba(48, 35, 100, .15);
-    }
-    .iq-hero::before {
-        content: ""; position: absolute; width: 300px; height: 300px;
-        right: -100px; top: -125px; border: 1px solid rgba(255,255,255,.14);
-        border-radius: 50%; box-shadow: 0 0 0 28px rgba(255,255,255,.035),
-          0 0 0 56px rgba(255,255,255,.025);
-    }
-    .iq-copy { position: relative; z-index: 1; }
-    .iq-kicker {
-        display: inline-block; padding: 5px 10px; border-radius: 999px;
-        border: 1px solid rgba(222,210,255,.38); color: #e4d9ff;
-        font-size: 11px; letter-spacing: .12em; font-weight: 700;
-    }
-    .iq-hero h1 { color: #fff; font-size: clamp(36px, 5vw, 58px);
-        line-height: 1.08; letter-spacing: -.055em; margin: 9px 0 4px; }
-    .iq-hero p { color: #e3dcf8; font-size: 16px; margin: 0; line-height: 1.5; }
-    .iq-art { position: relative; width: 188px; height: 120px; flex: 0 0 188px; }
-    .iq-art-card { position: absolute; box-sizing: border-box; width: 152px;
-        padding: 10px 13px; border-radius: 12px; border: 1px solid rgba(255,255,255,.28);
-        background: rgba(255,255,255,.13); box-shadow: 0 8px 18px rgba(19,12,54,.18);
-        transform: rotate(-5deg); }
-    .iq-art-card:first-child { top: 8px; left: 0; }
-    .iq-art-card:last-child { top: 62px; left: 28px; transform: rotate(4deg);
-        background: #d9c9ff; color: #30205f; }
-    .iq-art-card small { display: block; font-size: 9px; letter-spacing: .12em;
-        font-weight: 700; opacity: .85; }
-    .iq-art-card b { display: block; font-size: 19px; line-height: 1.25; }
-    .iq-best { background: #f1edff; border: 1px solid #d9cef9;
-        border-left: 4px solid #6948c5; padding: 18px 20px; border-radius: 14px; }
-    .iq-best small { color: #5735ae; font-size: 11px; font-weight: 750;
-        letter-spacing: .12em; }
-    .iq-best strong { display: block; color: #262044; font-size: 30px;
-        line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
-    .iq-best span { color: #554b70; font-size: 13px; }
-    [data-testid="stForm"] { border: 1px solid #e0dcec; border-radius: 18px;
-        padding: 18px; background: #fff; }
-    [data-testid="stMetric"] { background: #fff; border: 1px solid #e0dcec;
-        border-radius: 14px; padding: 12px 16px; }
-    [data-testid="stTabs"] [role="tab"] { font-weight: 650; }
-    @media (max-width: 650px) {
-        .block-container { padding: 1rem 1rem 2rem; }
-        .iq-hero { min-height: 150px; padding: 19px 20px; border-radius: 18px; }
-        .iq-hero p { font-size: 14px; }
-        .iq-art { transform: scale(.72); transform-origin: center;
-            flex-basis: 160px; width: 160px; }
-    }
-    @media (max-width: 500px) { .iq-art { display: none; } }
     </style>
-    <div class="iq-hero">
-      <div class="iq-copy">
-        <div class="iq-kicker">SEARCH CORRECTION</div>
-        <h1>SearchIQ</h1>
-        <p>Explore spelling corrections across curated dictionaries.</p>
-      </div>
-      <div class="iq-art" aria-hidden="true">
-        <div class="iq-art-card"><small>QUERY</small><b>amazom</b></div>
-        <div class="iq-art-card"><small>CORRECTION</small><b>amazon</b></div>
-      </div>
+    <div class="si-header">
+      <div class="si-brand"><span class="si-logo">☾</span><span class="si-name">SearchIQ</span></div>
+      <div class="si-status"><span class="si-dot"></span> Spelling workspace</div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
+
 def load_example(query, category):
     st.session_state["query_input"] = query
-    st.session_state["category_input"] = category
     st.session_state["active_query"] = query
-    st.session_state["active_category"] = category
-    st.session_state["active_distance"] = st.session_state.get("distance_input", 2)
-    st.session_state["active_limit"] = st.session_state.get("limit_input", 5)
+    st.session_state["dictionary_input"] = category
     st.session_state.pop("selected_match", None)
 
 
-st.session_state.setdefault("query_input", "amazom")
-st.session_state.setdefault("category_input", "E-commerce")
-st.session_state.setdefault("active_query", "amazom")
-st.session_state.setdefault("active_category", "E-commerce")
-st.session_state.setdefault("active_distance", 2)
-st.session_state.setdefault("active_limit", 5)
+default_query = "speling" if has_wordfreq else "amazom"
+st.session_state.setdefault("query_input", default_query)
+st.session_state.setdefault("active_query", default_query)
+st.session_state.setdefault("dictionary_input", default_category)
+st.session_state.setdefault("distance_input", 2)
+st.session_state.setdefault("limit_input", 5)
 
-search_tab, performance_tab = st.tabs(["Search workspace", "Performance"])
+search_tab, performance_tab = st.tabs(["Search", "Performance"])
 
 with search_tab:
-    st.subheader("Find a correction")
-    st.caption("Choose a dictionary and enter a word to see ranked suggestions.")
+    st.markdown(
+        f'<div class="si-hero" style="background-image:linear-gradient(90deg,#101d16 0%,'
+        f'rgba(16,29,22,.96) 23%,rgba(16,29,22,.5) 44%,rgba(16,29,22,.08) 75%),'
+        f'url(data:image/svg+xml;base64,{art})">'
+        '<div class="si-hero-top"><span class="si-mono">01 / Language tools</span>'
+        '<span class="si-mono">Moonlit workspace</span></div>'
+        '<div class="si-hero-center"><div class="si-mono">Spelling correction</div>'
+        '<h1>Find the right word<i>.</i></h1>'
+        '<p>Explore spelling suggestions in a calm, focused workspace.</p></div></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="si-section"><h2>Check a word</h2>'
+                '<p>Enter a word to explore its closest matches.</p></div>', unsafe_allow_html=True)
     with st.form("search_form"):
-        word_col, category_col = st.columns([2, 1])
+        word_col, submit_col = st.columns([5, 1.5], vertical_alignment="bottom")
         with word_col:
-            query = st.text_input("Search word", key="query_input", placeholder="e.g. amazom")
-        with category_col:
-            category = st.selectbox("Dictionary", list(dictionaries), key="category_input")
-        with st.expander("Search options"):
-            distance = st.slider("Maximum edit distance", 1, 5, 2, key="distance_input")
-            limit = st.selectbox("Number of suggestions", [3, 5, 10], index=1, key="limit_input")
-        submitted = st.form_submit_button("Find corrections", type="primary", use_container_width=True)
-
+            query = st.text_input("Word to check", key="query_input", placeholder="e.g. speling")
+        with submit_col:
+            submitted = st.form_submit_button("Find matches", type="primary", use_container_width=True)
     if submitted:
         st.session_state["active_query"] = query.strip()
-        st.session_state["active_category"] = category
-        st.session_state["active_distance"] = distance
-        st.session_state["active_limit"] = limit
         st.session_state.pop("selected_match", None)
 
-    st.caption("Try an example")
-    examples = [("amazom", "E-commerce"), ("pythn", "Technology"), ("instgram", "Social Media")]
-    for column, (word, group) in zip(st.columns(3), examples):
-        with column:
-            st.button(word, key=f"example_{word}", on_click=load_example,
-                      args=(word, group), use_container_width=True)
+    settings_col, options_col = st.columns([3, 1])
+    with settings_col:
+        category = st.selectbox("Dictionary", categories, key="dictionary_input")
+    with options_col:
+        st.write("")
+        with st.popover("Search options", use_container_width=True):
+            distance = st.slider("Maximum edit distance", 1, 5, key="distance_input")
+            limit = st.selectbox("Number of suggestions", [3, 5, 10], key="limit_input")
+
+    with st.container(key="examples"):
+        st.caption("Try an example")
+        for column, (word, group) in zip(st.columns(3), [
+            (default_query, default_category), ("pythn", "Technology"), ("instgram", "Social Media")
+        ]):
+            with column:
+                st.button(word, key=f"example_{word}", on_click=load_example, args=(word, group))
 
     active = st.session_state["active_query"]
-    active_category = st.session_state["active_category"]
     if not active:
-        st.info("Enter a search word to see corrections.")
+        st.info("Enter a word to see corrections.")
     else:
-        suggestions = get_suggestions(
-            active, dictionaries[active_category],
-            st.session_state["active_distance"], st.session_state["active_limit"],
-        )
-        st.subheader("Correction results")
-        st.caption(f"{len(suggestions)} matches · {active_category}")
+        words = (load_english_dictionary() if category == english_category else dictionaries[category])
+        suggestions = get_suggestions(active, words, distance, limit)
+        st.markdown('<div class="si-section"><h2>Correction results</h2></div>', unsafe_allow_html=True)
+        st.caption(f"{len(suggestions)} matches · {category}")
         if not suggestions:
             st.info("No matches found. Try another dictionary or increase the edit distance.")
         else:
             best = suggestions[0]
-            word = html.escape(best["word"])
+            score_label = "Zipf score" if category == english_category else "Frequency"
             st.markdown(
-                f'<div class="iq-best"><small>BEST MATCH</small>'
-                f'<strong>{word}</strong><span>Edit distance {best["distance"]} '
-                f'· Frequency {best["frequency"]}</span></div>',
-                unsafe_allow_html=True,
-            )
+                f'<div class="si-result"><div class="si-mono">Best match</div>'
+                f'<div class="si-result-word">{html.escape(best["word"])}</div>'
+                f'<div class="si-meta">From “{html.escape(active)}” · Edit distance {best["distance"]}'
+                f' · {score_label} {best["frequency"]}</div></div>', unsafe_allow_html=True)
             if st.button("Use best correction", key="use_best"):
                 st.session_state["selected_match"] = best["word"]
             if len(suggestions) > 1:
                 with st.expander(f"Other suggestions ({len(suggestions) - 1})"):
                     for index, item in enumerate(suggestions[1:], 2):
-                        name_col, action_col = st.columns([3, 1])
+                        name_col, action_col = st.columns([4, 1], vertical_alignment="center")
                         with name_col:
                             st.write(f"**{index}. {item['word']}**")
-                            st.caption(f'Edit distance {item["distance"]} · Frequency {item["frequency"]}')
+                            st.caption(f'Edit distance {item["distance"]} · {score_label} {item["frequency"]}')
                         with action_col:
                             if st.button("Use", key=f"use_{index}_{item['word']}"):
                                 st.session_state["selected_match"] = item["word"]
@@ -194,10 +215,7 @@ with performance_tab:
         )
     if "benchmark_results" in st.session_state:
         naive, optimized = st.session_state["benchmark_results"]
-        for column, label, result in [
-            (st.columns(2)[0], "Full matrix", naive),
-            (st.columns(2)[1], "Two rows", optimized),
-        ]:
+        for column, label, result in zip(st.columns(2), ["Full matrix", "Two rows"], [naive, optimized]):
             with column:
                 st.markdown(f"**{label}**")
                 st.metric("Execution time", f"{result['execution_time'] * 1000:.4f} ms")
@@ -213,4 +231,9 @@ with performance_tab:
             st.error("The algorithms returned different distances.")
         st.caption("Single-run timing can vary between runs.")
 
-st.caption("SearchIQ · Levenshtein distance and dynamic programming")
+if not has_wordfreq:
+    st.caption("To enable the larger English dictionary, install the project requirements with "
+               "`python -m pip install -r requirements.txt` and restart the app.")
+
+st.markdown('<div class="si-footer">SEARCHIQ / Levenshtein distance · Dynamic programming</div>',
+            unsafe_allow_html=True)
