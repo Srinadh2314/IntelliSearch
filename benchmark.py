@@ -1,8 +1,44 @@
 
 import time
 import tracemalloc
+from itertools import islice
+from statistics import median
 
 from algorithm import levenshtein_naive, levenshtein_optimized
+from search_engine import search_with_stats
+
+
+def benchmark_search(dictionary, queries, max_distance=2, repeats=3):
+    """Compare identical searches with and without the length filter.
+
+    Both paths use the same two-row distance algorithm and ranking. Timing
+    covers a complete pass over all queries, excluding dictionary loading.
+    """
+    if not queries or repeats < 1:
+        raise ValueError("Provide queries and at least one repeat.")
+    results = {}
+    for filtered, label in [(False, "exhaustive"), (True, "filtered")]:
+        times = []
+        for _ in range(repeats):
+            start = time.perf_counter()
+            searches = [
+                search_with_stats(query, dictionary, max_distance, 5, filter_lengths=filtered)
+                for query in queries
+            ]
+            times.append(time.perf_counter() - start)
+        results[label] = {
+            "seconds": median(times),
+            "checked": sum(item["checked"] for item in searches),
+            "skipped": sum(item["skipped"] for item in searches),
+            "suggestions": [item["suggestions"] for item in searches],
+        }
+    results["identical"] = results["exhaustive"]["suggestions"] == results["filtered"]["suggestions"]
+    return results
+
+
+def limit_dictionary(dictionary, size):
+    """Take the first size entries in the dictionary's existing order."""
+    return dict(islice(dictionary.items(), size))
 
 
 def measure_performance(function, word1, word2):
