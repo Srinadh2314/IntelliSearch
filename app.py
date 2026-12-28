@@ -8,6 +8,7 @@ import streamlit as st
 
 from algorithm import levenshtein_naive, levenshtein_optimized
 from benchmark import measure_performance
+from dictionary_api import DictionaryUnavailable, lookup_meanings
 from english_dictionary import load_english_dictionary
 from garden_art import garden_art
 from search_engine import get_suggestions
@@ -197,6 +198,26 @@ with search_tab:
             selected = st.session_state.get("selected_match")
             if selected and any(item["word"] == selected for item in suggestions):
                 st.success(f"Selected correction: {selected}")
+
+            meaning_word = selected if any(item["word"] == selected for item in suggestions) else best["word"]
+            with st.container(border=True):
+                st.markdown("**Word meaning**")
+                st.caption("Look up the suggested word using the Free Dictionary API.")
+                if st.button(f"Look up “{meaning_word}”", key="lookup_meaning"):
+                    try:
+                        meanings = lookup_meanings(meaning_word)
+                        st.session_state["meaning_result"] = (meaning_word, meanings, False)
+                    except DictionaryUnavailable:
+                        st.session_state["meaning_result"] = (meaning_word, (), True)
+                result = st.session_state.get("meaning_result")
+                if result and result[0] == meaning_word:
+                    if result[2]:
+                        st.warning("The online dictionary is unavailable. You can still use the correction.")
+                    elif not result[1]:
+                        st.info("No definition found for this word.")
+                    else:
+                        for part, definition in result[1]:
+                            st.text(f"{part} — {definition}")
 
 with performance_tab:
     st.subheader("Algorithm performance")

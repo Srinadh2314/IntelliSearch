@@ -32,6 +32,8 @@ Choose a dictionary in the search form. English (Wordfreq) is the default. Try `
 
 Wordfreq supplies Zipf frequency scores for the English list. Results are ranked by edit distance first and score second. The curated categories retain their illustrative frequency values. Wordfreq is loaded locally after installation and the list is cached during the app session.
 
+After ranking, use **Look up** in the Word meaning panel to fetch definitions for the best or selected correction from the [Free Dictionary API](https://dictionaryapi.dev/). This sends only the suggested word to the API. Corrections remain available when the API is offline or has no definition.
+
 English frequency data comes from [Wordfreq by Robyn Speer](https://github.com/rspeer/wordfreq). Its data sources include OpenSubtitles and SUBTLEX. See the upstream project for data licenses and credits.
 
 The Performance tab compares execution time and peak memory for the two distance implementations. Single-run timings can vary.
@@ -48,6 +50,7 @@ python -m unittest discover -s tests -v
 - `algorithm.py` — Levenshtein implementations
 - `search_engine.py` — candidate filtering and ranking
 - `english_dictionary.py` — cached English candidates from Wordfreq
+- `dictionary_api.py` — online definitions for suggested words
 - `benchmark.py` — timing and memory measurement
 - `dictionary.json` — category words and illustrative frequencies
 - `tests/` — unit tests
