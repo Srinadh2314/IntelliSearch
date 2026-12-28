@@ -9,6 +9,7 @@ import streamlit as st
 from algorithm import levenshtein_naive, levenshtein_optimized
 from benchmark import benchmark_search, limit_dictionary, measure_performance
 from dictionary_api import DictionaryUnavailable, lookup_meanings
+from dictionary_sources import AUTO_CATEGORY, ENGLISH_CATEGORY, load_automatic_dictionary
 from english_dictionary import load_english_dictionary
 from garden_art import garden_art
 from search_engine import get_suggestions
@@ -19,9 +20,10 @@ st.set_page_config(page_title="SearchIQ", page_icon="🔎", layout="wide")
 with (Path(__file__).parent / "dictionary.json").open(encoding="utf-8") as file:
     dictionaries = json.load(file)
 
-english_category = "English (Wordfreq)"
+english_category = ENGLISH_CATEGORY
 has_wordfreq = importlib.util.find_spec("wordfreq") is not None
-categories = ([english_category] if has_wordfreq else []) + list(dictionaries)
+search_categories = ([english_category] if has_wordfreq else []) + list(dictionaries)
+categories = [AUTO_CATEGORY, *search_categories]
 default_category = categories[0]
 
 
@@ -112,7 +114,7 @@ st.markdown(
 def load_example(query, category):
     st.session_state["query_input"] = query
     st.session_state["active_query"] = query
-    st.session_state["dictionary_input"] = category
+    st.session_state["dictionary_mode"] = category
     st.session_state.pop("selected_match", None)
 
 
@@ -123,7 +125,7 @@ def clear_selected_match():
 default_query = "speling" if has_wordfreq else "amazom"
 st.session_state.setdefault("query_input", default_query)
 st.session_state.setdefault("active_query", default_query)
-st.session_state.setdefault("dictionary_input", default_category)
+st.session_state.setdefault("dictionary_mode", default_category)
 st.session_state.setdefault("distance_input", 2)
 st.session_state.setdefault("limit_input", 5)
 
@@ -157,7 +159,7 @@ with search_tab:
 
     settings_col, options_col = st.columns([3, 1])
     with settings_col:
-        category = st.selectbox("Dictionary", categories, key="dictionary_input")
+        category = st.selectbox("Dictionary", categories, key="dictionary_mode")
     with options_col:
         st.write("")
         with st.popover("Search options", use_container_width=True):
@@ -176,7 +178,11 @@ with search_tab:
     if not active:
         st.info("Enter a word to see corrections.")
     else:
-        words = (load_english_dictionary() if category == english_category else dictionaries[category])
+        if category == AUTO_CATEGORY:
+            words, word_sources = load_automatic_dictionary(has_wordfreq)
+        else:
+            words = load_english_dictionary() if category == english_category else dictionaries[category]
+            word_sources = None
         suggestions = get_suggestions(active, words, distance, limit)
         st.markdown('<div class="si-section"><h2>Correction results</h2></div>', unsafe_allow_html=True)
         st.caption(f"{len(suggestions)} matches · {category}")
@@ -184,12 +190,16 @@ with search_tab:
             st.info("No matches found. Try another dictionary or increase the edit distance.")
         else:
             best = suggestions[0]
-            score_label = "Zipf score" if category == english_category else "Frequency"
+            score_label = "Zipf score" if category in (english_category, AUTO_CATEGORY) else "Frequency"
             st.markdown(
                 f'<div class="si-result"><div class="si-mono">Best match</div>'
                 f'<div class="si-result-word">{html.escape(best["word"])}</div>'
                 f'<div class="si-meta">From “{html.escape(active)}” · Edit distance {best["distance"]}'
                 f' · {score_label} {best["frequency"]}</div></div>', unsafe_allow_html=True)
+            if word_sources:
+                st.caption("Found in: " + ", ".join(word_sources.get(best["word"], [])))
+            else:
+                st.caption(f"Search dictionary: {category}")
             if st.button("Use best correction", key="use_best"):
                 st.session_state["selected_match"] = best["word"]
             if len(suggestions) > 1:
@@ -199,6 +209,8 @@ with search_tab:
                         with name_col:
                             st.write(f"**{index}. {item['word']}**")
                             st.caption(f'Edit distance {item["distance"]} · {score_label} {item["frequency"]}')
+                            if word_sources:
+                                st.caption("Found in: " + ", ".join(word_sources.get(item["word"], [])))
                         with action_col:
                             if st.button("Use", key=f"use_{index}_{item['word']}"):
                                 st.session_state["selected_match"] = item["word"]
@@ -209,10 +221,17 @@ with search_tab:
             meaning_word = selected if any(item["word"] == selected for item in suggestions) else best["word"]
             with st.container(border=True):
                 st.markdown("**Word meaning**")
-                st.caption("Look up the suggested word using the Free Dictionary API.")
-                if st.button(f"Look up “{meaning_word}”", key="lookup_meaning"):
+                st.caption(f"Definition source: Free Dictionary API · English · {meaning_word}")
+                st.caption("The suggested word is sent to the online dictionary automatically.")
+                retry = st.button("Retry meaning lookup", key="retry_meaning") if (
+                    st.session_state.get("meaning_result", (None,))[0] == meaning_word
+                    and st.session_state["meaning_result"][2]
+                ) else False
+                previous = st.session_state.get("meaning_result")
+                if retry or not previous or previous[0] != meaning_word:
                     try:
-                        meanings = lookup_meanings(meaning_word)
+                        with st.spinner("Looking up meaning…"):
+                            meanings = lookup_meanings(meaning_word)
                         st.session_state["meaning_result"] = (meaning_word, meanings, False)
                     except DictionaryUnavailable:
                         st.session_state["meaning_result"] = (meaning_word, (), True)
@@ -268,7 +287,7 @@ with performance_tab:
         "two-row Levenshtein algorithm and ranking."
     )
     with st.form("search_benchmark_form"):
-        bench_category = st.selectbox("Benchmark dictionary", categories, key="bench_category")
+        bench_category = st.selectbox("Benchmark dictionary", search_categories, key="bench_category")
         size_col, distance_col = st.columns(2)
         with size_col:
             bench_size = st.selectbox("Maximum dictionary entries", [1000, 5000, 10000, 20000], key="bench_size")
