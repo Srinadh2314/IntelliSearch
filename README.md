@@ -1,10 +1,10 @@
 # IntelliSearch / SearchIQ
 
-SearchIQ is a Streamlit search correction demo. It ranks dictionary suggestions using Levenshtein edit distance and word frequency, and compares full-matrix and two-row implementations.
+SearchIQ is a Streamlit spelling correction demo. It ranks dictionary suggestions using Levenshtein edit distance and word frequency. The app also demonstrates how length filtering and a two-row distance implementation reduce work and memory use.
 
 ## Setup
 
-Install Python 3, then open a terminal in the project folder.
+Install Python 3.11 or newer, then open a terminal in the project folder.
 
 On Windows PowerShell
 
@@ -28,7 +28,11 @@ Open the local URL printed by Streamlit.
 
 ## Using the app
 
-Choose a dictionary in the search form. English (Wordfreq) is the default. Try `speling` or `computr`. The English list uses up to 20,000 common words, filtered to ASCII letters and lengths from 2 to 24. The existing category dictionaries remain available. Adjust the maximum edit distance and number of suggestions as needed.
+### Search
+
+Type a word such as `speling` or `computr`. Suggestions update after a short pause, and **Find matches** is also available. Choose a dictionary in Search, then use **Search options** to adjust the maximum edit distance and number of suggestions.
+
+English (Wordfreq) is the default when Wordfreq is installed. The English list uses up to 20,000 common words, filtered to ASCII letters and lengths from 2 to 24. The category dictionaries remain available.
 
 Wordfreq supplies Zipf frequency scores for the English list. Results are ranked by edit distance first and score second. The curated categories retain their illustrative frequency values. Wordfreq is loaded locally after installation and the list is cached during the app session.
 
@@ -36,7 +40,16 @@ After ranking, use **Look up** in the Word meaning panel to fetch definitions fo
 
 English frequency data comes from [Wordfreq by Robyn Speer](https://github.com/rspeer/wordfreq). Its data sources include OpenSubtitles and SUBTLEX. See the upstream project for data licenses and credits.
 
-The Performance tab compares execution time and peak memory for the two distance implementations. Single-run timings can vary.
+### Performance
+
+- **Levenshtein algorithm performance** compares the normal full-matrix and optimized two-row implementations using execution time and peak memory.
+- **Exhaustive vs filtered search** compares checking every dictionary word with skipping words whose length difference exceeds the allowed edit distance. Both methods use the same two-row distance calculation and ranking.
+
+Choose a dictionary, maximum sample size, edit distance and queries, then select **Run search benchmark**. The app shows batch time, distance calculations, skipped words, speed ratio and whether the ranked results match. Batch time is the median of three runs and excludes dictionary loading. Timings can vary.
+
+### How it works
+
+The **Latest search** walkthrough follows the current Search input and dictionary settings. It shows sample filtering decisions, the edits to the best match, an expandable dynamic programming matrix and ranked suggestions. Optional practice examples are available in the walkthrough selector.
 
 ## Tests
 
@@ -51,6 +64,7 @@ python -m unittest discover -s tests -v
 - `search_engine.py` — candidate filtering and ranking
 - `english_dictionary.py` — cached English candidates from Wordfreq
 - `dictionary_api.py` — online definitions for suggested words
-- `benchmark.py` — timing and memory measurement
+- `benchmark.py` — distance and search benchmarking
+- `walkthrough.py` — edit matrix and edit steps for the walkthrough
 - `dictionary.json` — category words and illustrative frequencies
 - `tests/` — unit tests
