@@ -7,11 +7,12 @@ import pandas as pd
 import streamlit as st
 
 from algorithm import levenshtein_naive, levenshtein_optimized
-from benchmark import measure_performance
+from benchmark import benchmark_search, limit_dictionary, measure_performance
 from dictionary_api import DictionaryUnavailable, lookup_meanings
 from english_dictionary import load_english_dictionary
 from garden_art import garden_art
 from search_engine import get_suggestions
+from walkthrough import edit_walkthrough
 
 st.set_page_config(page_title="SearchIQ", page_icon="🔎", layout="wide")
 
@@ -115,6 +116,10 @@ def load_example(query, category):
     st.session_state.pop("selected_match", None)
 
 
+def clear_selected_match():
+    st.session_state.pop("selected_match", None)
+
+
 default_query = "speling" if has_wordfreq else "amazom"
 st.session_state.setdefault("query_input", default_query)
 st.session_state.setdefault("active_query", default_query)
@@ -122,7 +127,7 @@ st.session_state.setdefault("dictionary_input", default_category)
 st.session_state.setdefault("distance_input", 2)
 st.session_state.setdefault("limit_input", 5)
 
-search_tab, performance_tab = st.tabs(["Search", "Performance"])
+search_tab, performance_tab, learning_tab = st.tabs(["Search", "Performance", "How it works"])
 
 with search_tab:
     st.markdown(
@@ -138,14 +143,16 @@ with search_tab:
     )
     st.markdown('<div class="si-section"><h2>Check a word</h2>'
                 '<p>Enter a word to explore its closest matches.</p></div>', unsafe_allow_html=True)
-    with st.form("search_form"):
-        word_col, submit_col = st.columns([5, 1.5], vertical_alignment="bottom")
-        with word_col:
-            query = st.text_input("Word to check", key="query_input", placeholder="e.g. speling")
-        with submit_col:
-            submitted = st.form_submit_button("Find matches", type="primary", use_container_width=True)
+    word_col, submit_col = st.columns([5, 1.5], vertical_alignment="bottom")
+    with word_col:
+        query = st.text_input(
+            "Word to check", key="query_input", placeholder="e.g. speling",
+            live="700ms", on_change=clear_selected_match,
+        )
+    with submit_col:
+        submitted = st.button("Find matches", type="primary", width="stretch")
+    st.session_state["active_query"] = query.strip()
     if submitted:
-        st.session_state["active_query"] = query.strip()
         st.session_state.pop("selected_match", None)
 
     settings_col, options_col = st.columns([3, 1])
@@ -220,8 +227,8 @@ with search_tab:
                             st.text(f"{part} — {definition}")
 
 with performance_tab:
-    st.subheader("Algorithm performance")
-    st.caption("Compare the full-matrix and memory-efficient two-row implementations.")
+    st.subheader("Levenshtein algorithm performance")
+    st.caption("Compare the normal full-matrix implementation with the memory-optimized two-row implementation.")
     with st.form("benchmark_form"):
         left, right = st.columns(2)
         with left:
@@ -236,21 +243,165 @@ with performance_tab:
         )
     if "benchmark_results" in st.session_state:
         naive, optimized = st.session_state["benchmark_results"]
-        for column, label, result in zip(st.columns(2), ["Full matrix", "Two rows"], [naive, optimized]):
+        labels = ["Normal implementation (full matrix)", "Optimized implementation (two rows)"]
+        for column, label, result in zip(st.columns(2), labels, [naive, optimized]):
             with column:
                 st.markdown(f"**{label}**")
                 st.metric("Execution time", f"{result['execution_time'] * 1000:.4f} ms")
                 st.metric("Peak memory", f"{result['peak_memory_kb']:.4f} KB")
         chart = pd.DataFrame({
-            "Algorithm": ["Full matrix", "Two rows"],
+            "Algorithm": labels,
             "Peak memory (KB)": [naive["peak_memory_kb"], optimized["peak_memory_kb"]],
         }).set_index("Algorithm")
-        st.bar_chart(chart)
+        st.bar_chart(chart, alt="Peak memory for normal and optimized Levenshtein implementations")
         if naive["distance"] == optimized["distance"]:
             st.success(f"Both algorithms returned distance {naive['distance']}.")
         else:
             st.error("The algorithms returned different distances.")
         st.caption("Single-run timing can vary between runs.")
+
+    st.divider()
+    st.subheader("Exhaustive vs filtered search")
+    st.caption(
+        "Exhaustive search checks every word. Filtered search skips words whose length "
+        "difference already exceeds the maximum edit distance. Both use the same "
+        "two-row Levenshtein algorithm and ranking."
+    )
+    with st.form("search_benchmark_form"):
+        bench_category = st.selectbox("Benchmark dictionary", categories, key="bench_category")
+        size_col, distance_col = st.columns(2)
+        with size_col:
+            bench_size = st.selectbox("Maximum dictionary entries", [1000, 5000, 10000, 20000], key="bench_size")
+        with distance_col:
+            bench_distance = st.slider("Maximum edit distance", 1, 5, 2, key="bench_distance")
+        query_list = st.text_input(
+            "Queries (comma separated)", value="amazom, pythom, googel, computor, developar",
+            key="bench_queries",
+        )
+        run_search_bench = st.form_submit_button("Run search benchmark", type="primary", width="stretch")
+
+    if run_search_bench:
+        queries = [q.strip() for q in query_list.split(",") if q.strip()]
+        if not 1 <= len(queries) <= 10 or any(len(q) > 40 for q in queries):
+            st.warning("Enter 1–10 queries, each at most 40 characters long.")
+        else:
+            source = load_english_dictionary() if bench_category == english_category else dictionaries[bench_category]
+            sample = limit_dictionary(source, bench_size)
+            with st.spinner("Comparing both search methods…"):
+                results = benchmark_search(sample, queries, bench_distance)
+            st.session_state["search_benchmark_results"] = {
+                "results": results, "size": len(sample), "queries": queries,
+                "category": bench_category, "distance": bench_distance,
+            }
+
+    if "search_benchmark_results" in st.session_state:
+        run = st.session_state["search_benchmark_results"]
+        results = run["results"]
+        exhaustive, filtered = results["exhaustive"], results["filtered"]
+        st.caption(
+            f"Last run · {run['category']} · {run['size']:,} entries · "
+            f"{len(run['queries'])} queries · max distance {run['distance']}"
+        )
+        for col, title, result in zip(
+            st.columns(2), ["Exhaustive search", "Filtered search"], [exhaustive, filtered]
+        ):
+            with col:
+                st.markdown(f"**{title}**")
+                st.metric("Time per query batch", f"{result['seconds'] * 1000:.2f} ms")
+                st.metric("Distance calculations", f"{result['checked']:,}")
+                st.caption(f"Words skipped: {result['skipped']:,}")
+        if filtered["seconds"] > 0:
+            st.metric("Measured speed ratio", f"{exhaustive['seconds'] / filtered['seconds']:.2f}×")
+        if results["identical"]:
+            st.success("Both methods returned identical ranked suggestions for every query.")
+        else:
+            st.error("The methods returned different suggestions. Check the search implementation.")
+        st.caption("Time is the median of 3 runs of the full query batch. Dictionary loading is excluded.")
+
+with learning_tab:
+    st.subheader("How SearchIQ finds a word")
+    st.caption("Follow a spelling correction from input to ranked suggestions.")
+    examples = {
+        "amazom → amazon": ("amazom", "amazon", {"amazon": 900, "amaze": 300, "amazing": 500, "flipkart": 100}),
+        "pythn → python": ("pythn", "python", {"python": 900, "pythons": 400, "myth": 200, "javascript": 700}),
+        "speling → spelling": ("speling", "spelling", {"spelling": 800, "selling": 500, "speaking": 400, "dictionary": 100}),
+    }
+    example = st.selectbox(
+        "Walkthrough source", ["Latest search", *examples], key="walkthrough_example"
+    )
+    if example == "Latest search":
+        source = st.session_state["active_query"].lower().strip()
+        threshold = st.session_state["distance_input"]
+        if not source:
+            st.info("Enter a word in Search to see its walkthrough here.")
+            st.stop()
+        ranked = suggestions
+        sample_words = {item["word"]: item["frequency"] for item in ranked}
+        for word, frequency in words.items():
+            if abs(len(source) - len(word)) > threshold:
+                sample_words[word] = frequency
+                break
+        frequency_label = "Dictionary frequency"
+    else:
+        source, _, sample_words = examples[example]
+        threshold = 2
+        ranked = get_suggestions(source, sample_words, threshold)
+        frequency_label = "Sample frequency"
+    target = ranked[0]["word"] if ranked else None
+    with st.container(border=True):
+        st.markdown("**01 · Input**")
+        st.text(source)
+        st.caption(f"Maximum allowed edits: {threshold}")
+    with st.container(border=True):
+        st.markdown("**02 · Length filtering**")
+        st.write("Skip words whose length differs by more than the allowed number of edits.")
+        rows = []
+        for word in sample_words:
+            difference = abs(len(source) - len(word))
+            skipped = difference > threshold
+            rows.append({
+                "Candidate": word, "Length difference": difference,
+                "Decision": "Skipped" if skipped else "Compare",
+                "Edit distance": "—" if skipped else str(levenshtein_optimized(source, word)),
+            })
+        st.dataframe(pd.DataFrame(rows), hide_index=True, alt="Length filtering decisions for the sample words")
+    with st.container(border=True):
+        st.markdown("**03 · Edit distance**")
+        if target is None:
+            st.info("No matching word was found within the selected edit distance.")
+            st.stop()
+        if len(source) > 60 or len(target) > 60:
+            st.info("The matrix is shown for words up to 60 characters.")
+            st.stop()
+        matrix, edits = edit_walkthrough(source, target)
+        st.text(f"{source} → {target}")
+        st.caption(f"Edit distance: {matrix[-1][-1]}")
+        if edits:
+            for edit in edits:
+                st.write(f"• {edit}")
+        else:
+            st.write("The words already match.")
+        st.caption("Levenshtein distance counts insertions, deletions and substitutions.")
+        with st.expander("See the full dynamic programming matrix"):
+            table = pd.DataFrame(
+                matrix,
+                index=["∅", *(f"{i}:{char}" for i, char in enumerate(source, 1))],
+                columns=["∅", *(f"{i}:{char}" for i, char in enumerate(target, 1))],
+            )
+            st.dataframe(table, alt="Minimum edits between prefixes of the input and target words")
+            st.caption("Rows are input prefixes and columns are target prefixes. The bottom-right cell is the distance. SearchIQ uses two rows to save memory during search.")
+    with st.container(border=True):
+        st.markdown("**04 · Ranking and suggestions**")
+        st.write("Sort by lowest edit distance, then highest frequency when distances tie.")
+        st.dataframe(
+            pd.DataFrame(ranked).rename(columns={"word": "Word", "distance": "Edit distance", "frequency": frequency_label}),
+            hide_index=True, alt="Ranked suggestions for the worked example",
+        )
+        st.success("The first ranked word is the best match.")
+    if example == "Latest search":
+        st.caption("Using your current search, dictionary and distance setting. The table shows a selection of candidates.")
+    else:
+        st.caption("Practice examples use a small sample dictionary with illustrative frequencies.")
 
 if not has_wordfreq:
     st.caption("To enable the larger English dictionary, install the project requirements with "
