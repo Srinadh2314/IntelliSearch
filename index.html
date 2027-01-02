@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142b2a">
+  <title>SearchIQ — Search workspace</title>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('searchiq.theme.v1')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Workspace menu">
+      <button class="menu-close" id="menuClose" type="button" aria-label="Close navigation">×</button>
+      <a class="brand" href="#dashboard" aria-label="SearchIQ home">
+        <span class="brand-mark"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="13" cy="13" r="8" stroke="currentColor" stroke-width="3"/><path d="m19 19 8 8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span>
+        <span>SearchIQ<span class="brand-dot">.</span></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav aria-label="Workspace navigation">
+        <a class="nav-link active" href="#dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Dashboard</a>
+        <a class="nav-link" href="#search-section"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>Smart search</a>
+        <a class="nav-link" href="#statistics"><svg viewBox="0 0 24 24"><path d="M4 5c3-2 6-2 8 0 2-2 5-2 8 0v14c-3-2-6-2-8 0-2-2-5-2-8 0zM12 5v14"/></svg>Dictionary</a>
+        <a class="nav-link" href="#performance"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h17M8 16v-5m5 5V7m5 9V4"/></svg>Performance</a>
+        <a class="nav-link" href="#history"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 7M3 5v6h6m3-4v5l3 2"/></svg>Search history</a>
+      <a class="nav-link" href="#analytics"><span class="nav-symbol" aria-hidden="true">▥</span>Analytics</a>
+        <a class="nav-link" href="#explorer"><span class="nav-symbol" aria-hidden="true">⌕</span>Dictionary explorer</a>
+        <a class="nav-link" href="#favorites"><span class="nav-symbol" aria-hidden="true">☆</span>Favorites</a>
+      </nav>
+      <div class="sidebar-bottom"><span class="mini-mark">S</span><div><strong>SearchIQ workspace</strong><small>Local edition · v1.0</small></div></div>
+    </aside>
+    <button id="menuBackdrop" class="menu-backdrop" type="button" aria-label="Close navigation" hidden></button>
+    <main id="dashboard">
+      <header class="topbar"><button id="menuToggle" class="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">☰</button><div class="breadcrumb">Workspace <span>/</span> <strong>Dashboard</strong></div><div class="top-actions"><button class="toolbar-button command-trigger" id="commandOpen" type="button" aria-label="Open command palette"><span aria-hidden="true">⌕</span> <span>Quick search</span> <kbd>Ctrl K</kbd></button><button class="toolbar-button theme-toggle" id="themeToggle" type="button" aria-label="Switch theme">◐</button><div class="status" id="status"><i></i><span id="statusText">Loading dictionary</span></div></div></header>
+      <div class="content">
+        <section class="hero" aria-labelledby="heroTitle">
+          <div class="hero-copy"><div class="eyebrow"><span class="spark">✦</span> INTELLIGENT SEARCH</div>
+            <h1 id="heroTitle">Find the right word,<br> every time.</h1>
+            <p>Explore spelling suggestions and discover how your search engine performs.</p>
+          </div>
+          <svg class="hero-art" viewBox="0 0 320 230" fill="none" aria-hidden="true">
+            <defs><linearGradient id="lens" x1="74" y1="34" x2="211" y2="170" gradientUnits="userSpaceOnUse"><stop stop-color="#c9f8d6"/><stop offset="1" stop-color="#6dd9ae"/></linearGradient></defs>
+            <g stroke="#a5e6c4" opacity=".27"><circle cx="163" cy="108" r="99"/><circle cx="163" cy="108" r="82"/><path d="M24 108h274M163 8v201M51 38l224 144M51 180 275 38"/></g>
+            <path d="m202 149 48 43" stroke="#102f2c" stroke-width="28" stroke-linecap="round"/>
+            <path d="m202 145 48 43" stroke="#75dcb1" stroke-width="20" stroke-linecap="round"/>
+            <circle cx="151" cy="99" r="64" fill="#174a40" stroke="url(#lens)" stroke-width="15"/>
+            <circle cx="151" cy="99" r="47" stroke="#91e8bb" stroke-opacity=".5" stroke-width="2"/>
+            <path d="M122 102c0-18 12-31 30-34" stroke="#b8f4d0" stroke-width="5" stroke-linecap="round"/>
+            <path d="M263 48v18m-9-9h18M57 144v12m-6-6h12" stroke="#b5f0ca" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="86" cy="36" r="4" fill="#b5f0ca"/><circle cx="281" cy="121" r="3" fill="#b5f0ca"/>
+          </svg>
+        </section>
+        <section class="search-panel panel" id="search-section">
+          <div class="section-head"><div><div class="kicker">01 / WORKSPACE</div><h2>Smart search</h2><p>Enter a word to check its closest matches.</p></div><span class="icon-tile"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></span></div>
+          <form id="searchForm" class="search-form"><label class="sr-only" for="searchInput">Word to search</label><div class="input-wrap"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input id="searchInput" placeholder="Enter a word, e.g. computr" maxlength="64" autocomplete="off" required></div><button id="searchButton" type="submit">Search <span aria-hidden="true">→</span></button></form>
+          <div class="examples">Try an example <button type="button" data-query="computr">computr</button><button type="button" data-query="recieve">recieve</button><button type="button" data-query="langauge">langauge</button></div>
+          <div id="results" class="results" aria-live="polite"><div class="empty-result"><span class="empty-icon">⌕</span><div><strong>Ready to search</strong><p>Suggestions will appear here after you enter a word.</p></div></div></div>
+        </section>
+        <section id="statistics">
+          <div class="section-head"><div><div class="kicker">02 / RESOURCES</div><h2>Dictionary overview</h2><p>Details about the vocabulary used for suggestions.</p></div></div>
+          <div class="stats-grid">
+            <article class="stat panel"><span class="stat-icon">Aa</span><div><p>Dictionary words</p><strong id="totalWords">—</strong><small>Unique entries</small></div></article>
+            <article class="stat panel"><span class="stat-icon">文</span><div><p>Language</p><strong>English</strong><small>Vocabulary language</small></div></article>
+            <article class="stat panel"><span class="stat-icon">◎</span><div><p>Dialect</p><strong>American</strong><small>Dictionary variety</small></div></article>
+          </div>
+        </section>
+        <div class="lower-grid">
+          <section class="panel lower" id="performance"><div class="kicker">03 / INSIGHTS</div><h2>Algorithm performance</h2><p>Recorded benchmark · query “computr”</p>
+            <div class="segmented" role="group" aria-label="Benchmark metric"><button type="button" data-metric="time" aria-pressed="true">Time</button><button type="button" data-metric="words" aria-pressed="false">Words checked</button></div>
+            <div class="benchmark" id="benchmark"></div><div class="chart-insight" id="chartInsight"></div><small class="muted">Source: project benchmark results</small></section>
+          <section class="panel lower" id="history"><div class="history-heading"><div><div class="kicker">04 / ACTIVITY</div><h2>Search history</h2></div><button class="text-button" id="clearHistory" type="button">Clear</button></div><p>Recent searches and their results.</p><div id="historyMessage" class="history-empty">No searches yet.</div><ul id="historyList" class="timeline"></ul></section>
+        </div>
+        <section class="panel feature-panel" id="analytics">
+          <div class="section-head"><div><div class="kicker">05 / ACTIVITY</div><h2>Search analytics</h2><p>Activity recorded in this browser.</p></div><button class="text-button" id="resetAnalytics" type="button">Reset</button></div>
+          <div class="analytics-grid">
+            <div class="metric"><span>Total searches</span><strong id="metricSearches">0</strong></div>
+            <div class="metric"><span>Correction rate</span><strong id="metricRate">—</strong></div>
+            <div class="metric"><span>Avg. response</span><strong id="metricTime">—</strong></div>
+          </div>
+          <div class="trend-head"><div><h3>Search trends</h3><p>Local activity over time · most recent 2,000 searches</p></div><label class="sr-only" for="trendRange">Time range</label><select id="trendRange" class="chart-select"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="1">Today</option></select></div>
+          <div class="segmented" role="group" aria-label="Trend metric"><button type="button" data-trend="count" aria-pressed="true">Searches</button><button type="button" data-trend="time" aria-pressed="false">Response time</button><button type="button" data-trend="rate" aria-pressed="false">Correction rate</button></div>
+          <div id="trendChart" class="trend-chart"></div>
+          <small class="muted">Correction rate is the share of searches with no exact dictionary match. Response time measures local search processing.</small>
+        </section>
+        <section class="panel feature-panel" id="explorer">
+          <div class="section-head"><div><div class="kicker">06 / RESOURCES</div><h2>Dictionary explorer</h2><p>Browse the vocabulary or filter by word prefix.</p></div></div>
+          <label class="field-label" for="dictionaryFilter">Filter words</label>
+          <input class="plain-input" id="dictionaryFilter" type="search" placeholder="Start typing a prefix…" maxlength="64">
+          <div id="dictionaryList" class="word-grid" aria-live="polite"></div>
+          <div class="pagination"><button class="text-button" id="prevPage" type="button">← Previous</button><span id="pageInfo">Loading…</span><button class="text-button" id="nextPage" type="button">Next →</button></div>
+        </section>
+        <section class="panel feature-panel" id="favorites">
+          <div class="section-head"><div><div class="kicker">07 / COLLECTION</div><h2>Favorite words</h2><p>Save words from search results or the dictionary.</p></div></div>
+          <p class="history-empty" id="favoritesEmpty">No favorites yet. Select the star beside a word to save it.</p>
+          <div class="word-grid" id="favoritesList"></div>
+        </section>
+        <footer>SearchIQ <span>·</span> Intelligent search workspace</footer>
+      </div>
+    </main>
+  </div>
+  <dialog id="commandDialog" class="command-dialog" aria-labelledby="commandTitle">
+    <div class="command-top"><h2 id="commandTitle">Quick search</h2><button id="commandClose" class="text-button" type="button" aria-label="Close command palette">Esc</button></div>
+    <label class="sr-only" for="commandInput">Search a word or navigate</label>
+    <input id="commandInput" type="text" maxlength="64" placeholder="Search a word or jump to a section…" autocomplete="off">
+    <div id="commandItems" class="command-items"></div>
+    <div class="command-hint">↑ ↓ to navigate · Enter to select · Esc to close</div>
+  </dialog>
+  <script src="js/script.js"></script>
+</body>
+</html>
+
+
+
+
